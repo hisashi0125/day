@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>旧暦カレンダー</title>
+<style>
+  :root {
+    --bg: #14100c;
+    --panel: #1f1913;
+    --panel2: #2a221a;
+    --ink: #e8ddc8;
+    --ink-dim: #a89878;
+    --accent: #c9a227;
+    --accent-soft: #8a6d1f;
+    --vermilion: #b5482a;
+    --line: #3a2f22;
+    --radius: 14px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: radial-gradient(1200px 800px at 50% -200px, #241c12, var(--bg));
+    color: var(--ink);
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+    min-height: 100vh;
+    line-height: 1.7;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 80px; }
+
+  .appnav { display: flex; justify-content: center; gap: 10px; margin-bottom: 22px; }
+  .appnav a {
+    color: var(--ink-dim); text-decoration: none; font-size: 0.9rem; letter-spacing: 0.2em;
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 18px;
+  }
+  .appnav a.active { color: var(--accent); border-color: var(--accent-soft); }
+  .appnav a:hover { color: var(--accent); }
+
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 2.2rem; letter-spacing: 0.5em; text-indent: 0.5em; color: var(--accent); font-weight: 500; }
+  header p { color: var(--ink-dim); font-size: 0.88rem; letter-spacing: 0.2em; margin-top: 4px; }
+  header .rule { width: 120px; height: 1px; margin: 16px auto 0; background: linear-gradient(90deg, transparent, var(--accent-soft), transparent); }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 20px; margin-bottom: 20px;
+  }
+
+  /* today card */
+  .todaycard { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .tc-label { color: var(--ink-dim); font-size: 0.8rem; letter-spacing: 0.3em; }
+  .tc-g { font-size: 1.35rem; letter-spacing: 0.05em; }
+  .tc-right { display: flex; align-items: center; gap: 14px; }
+  .tc-k { color: var(--accent); font-size: 1.2rem; letter-spacing: 0.08em; }
+  .tc-sub { color: var(--ink-dim); font-size: 0.85rem; }
+
+  /* controls */
+  .cal-controls { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .cal-controls button, .cal-controls select {
+    background: var(--panel2); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 8px; padding: 6px 12px; font-family: inherit; font-size: 0.95rem; cursor: pointer;
+  }
+  .cal-controls button:hover, .cal-controls select:hover { border-color: var(--accent-soft); }
+  .cal-controls .navb { font-size: 1.1rem; padding: 6px 16px; }
+
+  /* calendar grid */
+  .weekhead, .calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+  .weekhead { margin-bottom: 5px; }
+  .weekhead div { text-align: center; color: var(--ink-dim); font-size: 0.8rem; padding: 2px 0; }
+  .weekhead div:first-child { color: #c96b52; }
+  .weekhead div:last-child { color: #7d9cc0; }
+  .cell {
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 8px;
+    padding: 6px 7px; min-height: 88px; cursor: pointer; position: relative;
+    transition: border-color 0.15s;
+  }
+  .cell:hover { border-color: var(--accent-soft); }
+  .cell.out { opacity: 0.32; }
+  .cell.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+  .cell.sel { background: #352b1d; }
+  .cell .g { font-size: 1.05rem; line-height: 1.3; }
+  .cell.sun .g { color: #c96b52; }
+  .cell.sat .g { color: #7d9cc0; }
+  .cell .moon { position: absolute; top: 7px; right: 7px; opacity: 0.9; }
+  .cell .kx { font-size: 0.74rem; color: var(--ink-dim); margin-top: 4px; white-space: nowrap; }
+  .cell .kx.tsuitachi { color: var(--accent); }
+  .cell .rk { font-size: 0.68rem; color: var(--ink-dim); opacity: 0.85; }
+  .cell .rk.r4 { color: var(--accent); opacity: 1; }   /* 大安 */
+  .cell .rk.r3 { color: #a05a48; }                     /* 仏滅 */
+  .cell .sk {
+    display: inline-block; font-size: 0.66rem; color: #e0a48c;
+    border: 1px solid #6b4434; border-radius: 6px; padding: 0 5px; margin-top: 3px;
+  }
+  @media (max-width: 560px) {
+    .cell { min-height: 74px; padding: 4px 5px; }
+    .cell .kx { font-size: 0.65rem; }
+    .cell .moon { display: none; }
+  }
+
+  /* detail */
+  #detail h3 { color: var(--accent); font-size: 0.9rem; letter-spacing: 0.3em; border-left: 3px solid var(--accent-soft); padding-left: 10px; margin-bottom: 14px; font-weight: 500; }
+  .drow { display: flex; gap: 14px; border-top: 1px solid var(--line); padding: 9px 2px; font-size: 0.95rem; }
+  .drow dt { color: var(--ink-dim); width: 6em; flex-shrink: 0; letter-spacing: 0.1em; }
+  .drow dd { flex: 1; }
+  .drow dd .big { font-size: 1.15rem; color: var(--accent); }
+
+  footer { text-align: center; color: var(--ink-dim); font-size: 0.75rem; letter-spacing: 0.08em; margin-top: 36px; line-height: 2; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="appnav">
+    <a href="index.html">易占</a>
+    <a href="koyomi.html" class="active">旧暦カレンダー</a>
+  </nav>
+
+  <header>
+    <h1>旧暦</h1>
+    <p>新暦と旧暦をつなぐ こよみ — 六曜・二十四節気・月相</p>
+    <div class="rule"></div>
+  </header>
+
+  <div class="panel todaycard" id="todayCard"></div>
+
+  <div class="panel">
+    <div class="cal-controls">
+      <button class="navb" id="prevBtn" title="前の月">‹</button>
+      <select id="ySel"></select>
+      <select id="mSel"></select>
+      <button class="navb" id="nextBtn" title="次の月">›</button>
+      <button id="todayBtn">今日へ</button>
+    </div>
+    <div class="weekhead">
+      <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+    </div>
+    <div class="calgrid" id="grid"></div>
+  </div>
+
+  <div class="panel" id="detail"></div>
+
+  <footer>
+    本カレンダーは天文計算（定朔・定気）による略算のため、市販の暦と稀に一日ずれることがあります。対応範囲：1900年〜2099年。<br>
+    2033年〜34年は旧暦の組み立てに複数の解釈があります（旧暦2033年問題）。本暦は「冬至を含む月を十一月とし、中気を含まない最初の月を閏月とする」方式で表示します。
+  </footer>
+</div>
+
+<script>
+// ==== KOYOMI CORE ====
+// 旧暦（天保暦準拠の定朔・定気法）を天文計算で求める。
+// 太陽黄経: 海上保安庁水路部の略算式 / 朔: Meeus "Astronomical Algorithms" ch.49
+const RAD = Math.PI / 180;
+const SYNODIC = 29.530588861;
+
+function norm360(x) { x %= 360; return x < 0 ? x + 360 : x; }
+
+function jdnFromYmd(y, m, d) {
+  const a = Math.floor((14 - m) / 12), yy = y + 4800 - a, mm = m + 12 * a - 3;
+  return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+}
+function ymdFromJdn(j) {
+  let a = j + 32044, b = Math.floor((4 * a + 3) / 146097), c = a - Math.floor(146097 * b / 4);
+  let d = Math.floor((4 * c + 3) / 1461), e = c - Math.floor(1461 * d / 4), m = Math.floor((5 * e + 2) / 153);
+  return { y: 100 * b + d - 4800 + Math.floor(m / 10), m: m + 3 - 12 * Math.floor(m / 10), d: e - Math.floor((153 * m + 2) / 5) + 1 };
+}
+
+// ΔT (TT-UT, 秒) の近似テーブル
+const DT_TABLE = [[1900,-2.8],[1920,21.2],[1940,24.3],[1960,33.1],[1980,50.5],[1990,56.9],[2000,63.8],[2010,66.1],[2020,69.4],[2035,74],[2060,88],[2100,103]];
+function deltaTsec(y) {
+  if (y <= DT_TABLE[0][0]) return DT_TABLE[0][1];
+  for (let i = 1; i < DT_TABLE.length; i++) {
+    if (y <= DT_TABLE[i][0]) {
+      const [y0, v0] = DT_TABLE[i - 1], [y1, v1] = DT_TABLE[i];
+      return v0 + (v1 - v0) * (y - y0) / (y1 - y0);
+    }
+  }
+  return DT_TABLE[DT_TABLE.length - 1][1];
+}
+function approxYear(jd) { return 2000 + (jd - 2451545) / 365.25; }
+// TT のユリウス日 → JST の暦日番号（JDN）
+function jstDay(jdTT) { return Math.floor(jdTT - deltaTsec(approxYear(jdTT)) / 86400 + 0.875); }
+// JST 暦日 jdn の 0 時（≒TT）
+function dayStartTT(jdn) { return jdn - 0.875 + deltaTsec(approxYear(jdn)) / 86400; }
+
+// 太陽視黄経（度）。jd は TT
+function sunLon(jd) {
+  const t = (jd - 2451545) / 36525;
+  let th = 0.0004 * Math.cos(RAD * norm360(31557 * t + 161));
+  th += 0.0004 * Math.cos(RAD * norm360(29930 * t + 48));
+  th += 0.0005 * Math.cos(RAD * norm360(2281 * t + 221));
+  th += 0.0005 * Math.cos(RAD * norm360(155 * t + 118));
+  th += 0.0006 * Math.cos(RAD * norm360(33718 * t + 316));
+  th += 0.0007 * Math.cos(RAD * norm360(9038 * t + 64));
+  th += 0.0007 * Math.cos(RAD * norm360(3035 * t + 110));
+  th += 0.0007 * Math.cos(RAD * norm360(65929 * t + 45));
+  th += 0.0013 * Math.cos(RAD * norm360(22519 * t + 352));
+  th += 0.0015 * Math.cos(RAD * norm360(45038 * t + 254));
+  th += 0.0018 * Math.cos(RAD * norm360(445267 * t + 208));
+  th += 0.0018 * Math.cos(RAD * norm360(19 * t + 159));
+  th += 0.0020 * Math.cos(RAD * norm360(32964 * t + 158));
+  th += 0.0200 * Math.cos(RAD * norm360(71998.1 * t + 265.1));
+  th += (1.9147 - 0.0048 * t) * Math.cos(RAD * norm360(35999.05 * t + 267.52));
+  th += norm360(280.4659 + 36000.7695 * t);
+  // 光行差・章動の補正（視黄経へ）
+  th += -0.0057 - 0.0048 * Math.sin(RAD * norm360(125.04 - 1934.136 * t));
+  return norm360(th);
+}
+
+// 太陽黄経が target（度）になる時刻を求める（ニュートン法）
+function solveSunLon(targetDeg, jdGuess) {
+  let jd = jdGuess;
+  for (let i = 0; i < 30; i++) {
+    let d = sunLon(jd) - targetDeg;
+    d = ((d + 180) % 360 + 360) % 360 - 180;
+    if (Math.abs(d) < 1e-8) break;
+    jd -= d / 0.98565;
+  }
+  return jd;
+}
+
+const solsticeCache = new Map();
+function winterSolstice(y) { // その年の冬至（黄経270°）の TT
+  if (!solsticeCache.has(y)) solsticeCache.set(y, solveSunLon(270, jdnFromYmd(y, 12, 21) + 0.5));
+  return solsticeCache.get(y);
+}
+
+// 朔（新月）の時刻（TT）。k は 2000年1月6日の朔を 0 とする通し番号（Meeus ch.49）
+const nmCache = new Map();
+function newMoonK(k) {
+  if (nmCache.has(k)) return nmCache.get(k);
+  const T = k / 1236.85, T2 = T * T, T3 = T2 * T, T4 = T3 * T;
+  let jde = 2451550.09766 + SYNODIC * k + 0.00015437 * T2 - 0.000000150 * T3 + 0.00000000073 * T4;
+  const E = 1 - 0.002516 * T - 0.0000074 * T2;
+  const M = RAD * norm360(2.5534 + 29.10535670 * k - 0.0000014 * T2 - 0.00000011 * T3);
+  const Mp = RAD * norm360(201.5643 + 385.81693528 * k + 0.0107582 * T2 + 0.00001238 * T3 - 0.000000058 * T4);
+  const F = RAD * norm360(160.7108 + 390.67050284 * k - 0.0016118 * T2 - 0.00000227 * T3 + 0.000000011 * T4);
+  const O = RAD * norm360(124.7746 - 1.56375588 * k + 0.0020672 * T2 + 0.00000215 * T3);
+  const s = Math.sin;
+  jde += -0.40720 * s(Mp) + 0.17241 * E * s(M) + 0.01608 * s(2 * Mp) + 0.01039 * s(2 * F)
+       + 0.00739 * E * s(Mp - M) - 0.00514 * E * s(Mp + M) + 0.00208 * E * E * s(2 * M)
+       - 0.00111 * s(Mp - 2 * F) - 0.00057 * s(Mp + 2 * F) + 0.00056 * E * s(2 * Mp + M)
+       - 0.00042 * s(3 * Mp) + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F)
+       - 0.00024 * E * s(2 * Mp - M) - 0.00017 * s(O) - 0.00007 * s(Mp + 2 * M)
+       + 0.00004 * s(2 * Mp - 2 * F) + 0.00004 * s(3 * M) + 0.00003 * s(Mp + M - 2 * F)
+       + 0.00003 * s(2 * Mp + 2 * F) - 0.00003 * s(Mp + M + 2 * F) + 0.00003 * s(Mp - M + 2 * F)
+       - 0.00002 * s(Mp - M - 2 * F) - 0.00002 * s(3 * Mp + M) + 0.00002 * s(4 * Mp);
+  jde += 0.000325 * s(RAD * norm360(299.77 + 0.107408 * k - 0.009173 * T2))
+       + 0.000165 * s(RAD * norm360(251.88 + 0.016321 * k))
+       + 0.000164 * s(RAD * norm360(251.83 + 26.651886 * k))
+       + 0.000126 * s(RAD * norm360(349.42 + 36.412478 * k))
+       + 0.000110 * s(RAD * norm360(84.66 + 18.206239 * k))
+       + 0.000062 * s(RAD * norm360(141.74 + 53.303771 * k))
+       + 0.000060 * s(RAD * norm360(207.14 + 2.453732 * k))
+       + 0.000056 * s(RAD * norm360(154.84 + 7.306860 * k))
+       + 0.000047 * s(RAD * norm360(34.52 + 27.261239 * k))
+       + 0.000042 * s(RAD * norm360(207.19 + 0.121824 * k))
+       + 0.000040 * s(RAD * norm360(291.34 + 1.844379 * k))
+       + 0.000037 * s(RAD * norm360(161.72 + 24.198154 * k))
+       + 0.000035 * s(RAD * norm360(239.56 + 25.513099 * k))
+       + 0.000023 * s(RAD * norm360(331.55 + 3.592518 * k));
+  nmCache.set(k, jde);
+  return jde;
+}
+function nmDay(k) { return jstDay(newMoonK(k)); } // 朔の属する JST 暦日
+
+// jdn（JST 暦日）を含む朔望月の番号 k を返す（nmDay(k) <= jdn < nmDay(k+1)）
+function lunationOfDay(jdn) {
+  let k = Math.floor((jdn - 2451550.6) / SYNODIC);
+  while (nmDay(k) > jdn) k--;
+  while (nmDay(k + 1) <= jdn) k++;
+  return k;
+}
+
+// jdTT 以降で最初に太陽黄経が30°の倍数（中気）になる時刻
+function chukiAfter(jdTT) {
+  const lon = sunLon(jdTT);
+  const delta = (30 - (lon % 30)) % 30;
+  const target = norm360(Math.round((lon + delta) / 30) * 30);
+  return solveSunLon(target, jdTT + delta / 0.9856);
+}
+// 朔望月 k（暦日基準）に中気の日が含まれるか
+function hasChuki(k) {
+  const d0 = nmDay(k), d1 = nmDay(k + 1);
+  const t = chukiAfter(dayStartTT(d0));
+  return jstDay(t) < d1;
+}
+
+// 「歳」情報: 冬至 ya 年を含む月（=十一月）から翌冬至までの月立て
+const suiCache = new Map();
+function suiInfo(ya) {
+  if (suiCache.has(ya)) return suiCache.get(ya);
+  const kw = lunationOfDay(jstDay(winterSolstice(ya)));
+  const kw2 = lunationOfDay(jstDay(winterSolstice(ya + 1)));
+  const N = kw2 - kw;
+  let leapIdx = -1;
+  if (N === 13) {
+    for (let i = 1; i <= 12; i++) { if (!hasChuki(kw + i)) { leapIdx = i; break; } }
+  }
+  const info = { kw, N, leapIdx };
+  suiCache.set(ya, info);
+  return info;
+}
+
+// JST 暦日 jdn の旧暦
+function kyureki(jdn) {
+  const k = lunationOfDay(jdn);
+  let ya = ymdFromJdn(jdn).y;
+  let si = suiInfo(ya);
+  if (si.kw > k) { ya--; si = suiInfo(ya); }
+  const n = k - si.kw;
+  let leap = false, mIdx;
+  if (n === si.leapIdx) { leap = true; mIdx = n - 1; }
+  else mIdx = n - (si.leapIdx >= 0 && n > si.leapIdx ? 1 : 0);
+  const m0 = 11 + mIdx;
+  const month = ((m0 - 1) % 12) + 1;
+  const year = ya + (m0 > 12 ? 1 : 0);
+  const day = jdn - nmDay(k) + 1;
+  return { year, month, leap, day, rokuyo: (month + day) % 6 };
+}
+
+// jdn の正午（JST）における月齢
+function moonAgeNoon(jdn) {
+  let k = lunationOfDay(jdn);
+  const noonTT = jdn - 0.375 + deltaTsec(approxYear(jdn)) / 86400;
+  if (newMoonK(k) > noonTT) k--;
+  return noonTT - newMoonK(k);
+}
+
+const ROKUYO = ["大安", "赤口", "先勝", "友引", "先負", "仏滅"];
+const ROKUYO_TEXT = {
+  "先勝": "せんしょう — 急ぐこと吉。午前は吉、午後は凶。",
+  "友引": "ともびき — 慶事に吉、朝夕は吉で正午は凶。葬儀は忌む。",
+  "先負": "せんぶ — 平静が吉。午前は凶、午後は吉。",
+  "仏滅": "ぶつめつ — 万事に凶とされる日。静かに過ごすが吉。",
+  "大安": "たいあん — 万事に吉。婚礼・開店・旅立ちに最良。",
+  "赤口": "しゃっこう — 正午前後のみ吉、他は凶。火や刃物に注意。"
+};
+const SEKKI = ["春分","清明","穀雨","立夏","小満","芒種","夏至","小暑","大暑","立秋","処暑","白露","秋分","寒露","霜降","立冬","小雪","大雪","冬至","小寒","大寒","立春","雨水","啓蟄"];
+const WAFU = ["睦月","如月","弥生","卯月","皐月","水無月","文月","葉月","長月","神無月","霜月","師走"];
+const JIKKAN = "甲乙丙丁戊己庚辛壬癸";
+const ETO = "子丑寅卯辰巳午未申酉戌亥";
+function etoOfYear(y) { return JIKKAN[(y - 4) % 10] + ETO[(y - 4) % 12]; }
+
+// [j0, j1]（JST 暦日）に含まれる二十四節気 → Map(jdn → 名称)
+function sekkiInRange(j0, j1) {
+  const res = new Map();
+  const t0 = dayStartTT(j0);
+  const lon = sunLon(t0);
+  const delta = (15 - (lon % 15)) % 15;
+  let target = norm360(Math.round((lon + delta) / 15) * 15);
+  let tt = solveSunLon(target, t0 + delta / 0.9856);
+  while (true) {
+    const d = jstDay(tt);
+    if (d > j1) break;
+    if (d >= j0) res.set(d, SEKKI[Math.round(target / 15) % 24]);
+    target = norm360(target + 15);
+    tt = solveSunLon(target, tt + 15 / 0.9856);
+  }
+  return res;
+}
+
+const KDIGIT = "〇一二三四五六七八九";
+function kanjiNum(n) { // 1〜30
+  if (n <= 10) return ["", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"][n];
+  if (n < 20) return "十" + KDIGIT[n - 10];
+  if (n === 20) return "二十";
+  if (n < 30) return "二十" + KDIGIT[n - 20];
+  return "三十";
+}
+function kanjiYear(y) { return String(y).split("").map(c => KDIGIT[+c]).join(""); }
+// ==== UI ====
+const $ = id => document.getElementById(id);
+const WD = ["日", "月", "火", "水", "木", "金", "土"];
+const MIN_YEAR = 1900, MAX_YEAR = 2099;
+
+function todayJst() {
+  const n = new Date(Date.now() + 9 * 3600 * 1000);
+  return { y: n.getUTCFullYear(), m: n.getUTCMonth() + 1, d: n.getUTCDate() };
+}
+const TODAY = todayJst();
+const TODAY_JDN = jdnFromYmd(TODAY.y, TODAY.m, TODAY.d);
+
+let viewY = TODAY.y, viewM = TODAY.m, selJdn = TODAY_JDN;
+
+function moonSvg(age, size) {
+  const r = size / 2 - 1;
+  const ph = (age % SYNODIC) / SYNODIC;
+  const f = Math.cos(2 * Math.PI * ph);
+  const rx = (Math.abs(f) * r).toFixed(3);
+  const outer = ph < 0.5 ? 1 : 0;
+  const inner = f > 0 ? (ph < 0.5 ? 0 : 1) : (ph < 0.5 ? 1 : 0);
+  const path = `M0,${-r} A${r},${r} 0 0,${outer} 0,${r} A${rx},${r} 0 0,${inner} 0,${-r} Z`;
+  return `<svg class="moon" width="${size}" height="${size}" viewBox="${-size / 2} ${-size / 2} ${size} ${size}">` +
+    `<circle r="${r}" fill="#241d12" stroke="#4a3c26" stroke-width="1"/><path d="${path}" fill="#d8c48a"/></svg>`;
+}
+
+function kxShort(k) { return "旧" + (k.leap ? "閏" : "") + k.month + "/" + k.day; }
+function kxFull(k) {
+  return kanjiYear(k.year) + "年 " + (k.leap ? "閏" : "") + kanjiNum(k.month) + "月" +
+    (k.leap ? "" : "（" + WAFU[k.month - 1] + "）") + " " + kanjiNum(k.day) + "日";
+}
+
+function renderTodayCard() {
+  const k = kyureki(TODAY_JDN);
+  const age = moonAgeNoon(TODAY_JDN);
+  const wd = WD[(TODAY_JDN + 1) % 7];
+  $("todayCard").innerHTML =
+    `<div class="tc-left"><div class="tc-label">今日</div>` +
+    `<div class="tc-g">${TODAY.y}年${TODAY.m}月${TODAY.d}日（${wd}）</div></div>` +
+    `<div class="tc-right">${moonSvg(age, 40)}<div>` +
+    `<div class="tc-k">旧暦 ${(k.leap ? "閏" : "")}${kanjiNum(k.month)}月${kanjiNum(k.day)}日</div>` +
+    `<div class="tc-sub">${etoOfYear(k.year)}年 ・ ${ROKUYO[k.rokuyo]} ・ 月齢 ${age.toFixed(1)}</div>` +
+    `</div></div>`;
+}
+
+function renderGrid() {
+  const first = jdnFromYmd(viewY, viewM, 1);
+  const daysInMonth = jdnFromYmd(viewM === 12 ? viewY + 1 : viewY, viewM === 12 ? 1 : viewM + 1, 1) - first;
+  const start = first - (first + 1) % 7; // 直前の日曜
+  const rows = Math.ceil(((first - start) + daysInMonth) / 7);
+  const end = start + rows * 7 - 1;
+  const sekki = sekkiInRange(start, end);
+
+  let html = "";
+  for (let j = start; j <= end; j++) {
+    const { m, d } = ymdFromJdn(j);
+    const k = kyureki(j);
+    const wd = (j + 1) % 7;
+    const cls = ["cell"];
+    if (m !== viewM) cls.push("out");
+    if (j === TODAY_JDN) cls.push("today");
+    if (j === selJdn) cls.push("sel");
+    if (wd === 0) cls.push("sun");
+    if (wd === 6) cls.push("sat");
+    html += `<div class="${cls.join(" ")}" data-jdn="${j}">` +
+      `<div class="g">${d}</div>` +
+      moonSvg(moonAgeNoon(j), 16) +
+      `<div class="kx${k.day === 1 ? " tsuitachi" : ""}">${kxShort(k)}</div>` +
+      `<div class="rk r${k.rokuyo}">${ROKUYO[k.rokuyo]}</div>` +
+      (sekki.has(j) ? `<div class="sk">${sekki.get(j)}</div>` : "") +
+      `</div>`;
+  }
+  $("grid").innerHTML = html;
+}
+
+function renderDetail() {
+  const j = selJdn;
+  const { y, m, d } = ymdFromJdn(j);
+  const k = kyureki(j);
+  const age = moonAgeNoon(j);
+  const sekki = sekkiInRange(j, j);
+  const rname = ROKUYO[k.rokuyo];
+  let html = `<h3>この日の暦</h3>`;
+  const row = (t, v) => `<div class="drow"><dt>${t}</dt><dd>${v}</dd></div>`;
+  html += row("新暦", `${y}年${m}月${d}日（${WD[(j + 1) % 7]}曜日）`);
+  html += row("旧暦", `<span class="big">${kxFull(k)}</span>`);
+  html += row("旧暦年の干支", `${etoOfYear(k.year)}（${kanjiYear(k.year)}年）`);
+  html += row("六曜", `<strong>${rname}</strong>　<span style="color:var(--ink-dim)">${ROKUYO_TEXT[rname]}</span>`);
+  html += row("月齢", `${age.toFixed(1)}　${moonSvg(age, 26)}`);
+  if (sekki.has(j)) html += row("二十四節気", `<strong style="color:#e0a48c">${sekki.get(j)}</strong>`);
+  $("detail").innerHTML = html;
+}
+
+function renderControls() {
+  $("ySel").value = viewY;
+  $("mSel").value = viewM;
+}
+function rerender() { renderControls(); renderGrid(); renderDetail(); }
+
+function moveMonth(diff) {
+  let m = viewM + diff, y = viewY;
+  if (m < 1) { m = 12; y--; }
+  if (m > 12) { m = 1; y++; }
+  if (y < MIN_YEAR || y > MAX_YEAR) return;
+  viewY = y; viewM = m;
+  rerender();
+}
+
+// init selects
+(function () {
+  let opts = "";
+  for (let y = MIN_YEAR; y <= MAX_YEAR; y++) opts += `<option value="${y}">${y}年</option>`;
+  $("ySel").innerHTML = opts;
+  opts = "";
+  for (let m = 1; m <= 12; m++) opts += `<option value="${m}">${m}月</option>`;
+  $("mSel").innerHTML = opts;
+})();
+
+$("prevBtn").addEventListener("click", () => moveMonth(-1));
+$("nextBtn").addEventListener("click", () => moveMonth(1));
+$("todayBtn").addEventListener("click", () => { viewY = TODAY.y; viewM = TODAY.m; selJdn = TODAY_JDN; rerender(); });
+$("ySel").addEventListener("change", () => { viewY = +$("ySel").value; rerender(); });
+$("mSel").addEventListener("change", () => { viewM = +$("mSel").value; rerender(); });
+$("grid").addEventListener("click", e => {
+  const cell = e.target.closest(".cell");
+  if (!cell) return;
+  selJdn = +cell.dataset.jdn;
+  const { y, m } = ymdFromJdn(selJdn);
+  if (y !== viewY || m !== viewM) { viewY = y; viewM = m; }
+  rerender();
+});
+
+renderTodayCard();
+rerender();
+</script>
+</body>
+</html>
