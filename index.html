@@ -27,6 +27,14 @@
   }
   .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 80px; }
 
+  .appnav { display: flex; justify-content: center; gap: 10px; margin-bottom: 22px; }
+  .appnav a {
+    color: var(--ink-dim); text-decoration: none; font-size: 0.9rem; letter-spacing: 0.2em;
+    border: 1px solid var(--line); border-radius: 999px; padding: 4px 18px;
+  }
+  .appnav a.active { color: var(--accent); border-color: var(--accent-soft); }
+  .appnav a:hover { color: var(--accent); }
+
   header { text-align: center; margin-bottom: 36px; }
   header h1 {
     font-size: 2.6rem; letter-spacing: 0.5em; text-indent: 0.5em;
@@ -153,6 +161,11 @@
 </head>
 <body>
 <div class="wrap">
+  <nav class="appnav">
+    <a href="index.html" class="active">易占</a>
+    <a href="koyomi.html">旧暦カレンダー</a>
+  </nav>
+
   <header>
     <h1>易</h1>
     <p>三枚のコインで立てる 易経六十四卦</p>
